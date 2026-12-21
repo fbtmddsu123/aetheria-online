@@ -38,10 +38,11 @@ async def main():
         print(("PASS " if cond else "FAIL ") + label + (f" :: {extra}" if extra else ""), flush=True)
 
     async with async_playwright() as p:
-        browser = await p.chromium.launch(args=["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--autoplay-policy=no-user-gesture-required","--disable-gpu-watchdog"])
+        ARGS = ["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--autoplay-policy=no-user-gesture-required"]
+        browser = await p.chromium.launch(args=ARGS)
         stA, stB, stM = {"logs": [], "bad": []}, {"logs": [], "bad": []}, {"logs": [], "bad": []}
 
-        # ================= A: desktop (single context) =================
+        # ================= A: desktop (own browser process) =================
         ctxA = await browser.new_context(viewport={"width": 1360, "height": 850}, device_scale_factor=1)
         A = await ctxA.new_page(); attach(A, "A", stA)
         await A.goto(BASE + "?t=" + str(int(time.time())), wait_until="load", timeout=90000)
@@ -102,8 +103,9 @@ async def main():
         await A.evaluate("window.__A.teleport(0, 9); window.__A.setCamYaw(Math.PI); window.__A.setYaw(Math.PI); window.__A.setHp(1)")
         await A.wait_for_timeout(1200)
 
-        # ================= B: second player =================
-        ctxB = await browser.new_context(viewport={"width": 960, "height": 600}, device_scale_factor=1)
+        # ================= B: second player (own browser process) =================
+        browserB = await p.chromium.launch(args=ARGS)
+        ctxB = await browserB.new_context(viewport={"width": 1024, "height": 640}, device_scale_factor=1)
         B = await ctxB.new_page(); attach(B, "B", stB)
         await B.goto(BASE + "?t=" + str(int(time.time()) + 7), wait_until="load", timeout=90000)
         await B.wait_for_timeout(3000)
@@ -161,9 +163,7 @@ async def main():
         await A.wait_for_timeout(1800)
         await shot(A, f"{OUT}/05-two-players-town.png")
 
-        # ================= boss sync test: A + B (small viewports to keep software GL light) =================
-        await A.set_viewport_size({"width": 800, "height": 500}); await B.set_viewport_size({"width": 760, "height": 480})
-        await A.wait_for_timeout(500)
+        # ================= boss sync test: A + B =================
         await A.evaluate("window.__A.teleport(0, 61); window.__A.setCamYaw(0); window.__A.setYaw(0); window.__A.setHp(1)")
         await B.evaluate("window.__A.teleport(3.5, 64); window.__A.setCamYaw(0); window.__A.setYaw(0); window.__A.setHp(1)")
         await A.wait_for_timeout(1500)
@@ -203,14 +203,15 @@ async def main():
         check("boss rewards both players", gA1 > gA0 and gB1 > gB0, f"A {gA0}->{gA1}, B {gB0}->{gB1}")
         check("boss bar hides after kill", await A.evaluate("document.getElementById('bossBar').classList.contains('hidden')"))
 
-        await ctxB.close()
+        try: await ctxB.close(); await browserB.close()
+        except Exception: pass
         await A.wait_for_timeout(13000)
-        await A.set_viewport_size({"width": 1360, "height": 850})
         await A.evaluate("window.__A.teleport(4, 8); window.__A.setCamYaw(Math.PI*0.8); window.__A.setYaw(Math.PI)")
         await A.wait_for_timeout(800)
 
         # ================= M: mobile 390x844 (2 WebGL contexts: A + M) =================
-        ctxM = await browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True, locale="ko-KR",
+        browserM = await p.chromium.launch(args=ARGS + ["--disable-gpu-watchdog"])
+        ctxM = await browserM.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True, locale="ko-KR",
             user_agent="Mozilla/5.0 (Linux; Android 14; SM-S911N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36")
         M = await ctxM.new_page(); attach(M, "M", stM)
         await M.goto(BASE + "?t=" + str(int(time.time()) + 13), wait_until="load", timeout=90000)
@@ -271,5 +272,7 @@ async def main():
         print("SUMMARY pass=%d fail=%d" % (len(R["pass"]), len(R["fail"])))
         if R["fail"]: print("FAILED:", R["fail"])
         await browser.close()
+        try: await browserM.close()
+        except Exception: pass
 
 asyncio.run(main())
