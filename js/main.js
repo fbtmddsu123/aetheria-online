@@ -1530,6 +1530,12 @@ window.addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
 });
+// recover gracefully if a mobile browser drops the WebGL context
+canvas.addEventListener('webglcontextlost', e => {
+  e.preventDefault();
+  try { UI.toast('그래픽 컨텍스트를 다시 불러옵니다…', 'warn'); } catch {}
+  setTimeout(() => { try { location.reload(); } catch {} }, 1200);
+});
 
 /* ---------------- start flow ---------------- */
 function makePreview(cls) {
@@ -1651,6 +1657,8 @@ UI.init({
 buildWorldEntities();
 buildNPCs();
 makePreview('blade');
+// pre-compile every shader program up-front so first-time compiles never hitch mid-combat
+try { camera.position.set(0, 20, 40); camera.lookAt(0, 0, 0); renderer.compile(scene, camera); } catch (e) { /* non-fatal */ }
 const names = ['달빛기사12', '붉은현자33', '서리궁수7', '폭풍검객9', '별빛방랑자'];
 net.start();
 updateNetStatus(0);

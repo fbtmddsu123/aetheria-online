@@ -74,7 +74,7 @@ async def main():
         await A.evaluate("window.__A.teleport(0, 9); window.__A.setCamYaw(Math.PI); window.__A.setYaw(Math.PI)")
 
         # ================= B: second player =================
-        ctxB = await browser.new_context(viewport={"width": 1280, "height": 720}, device_scale_factor=1)
+        ctxB = await browser.new_context(viewport={"width": 1024, "height": 640}, device_scale_factor=1)
         B = await ctxB.new_page(); attach(B, "B", stB)
         await B.goto(BASE + "?t=" + str(int(time.time()) + 7), wait_until="load", timeout=90000)
         await B.wait_for_timeout(3000)
@@ -158,7 +158,7 @@ async def main():
         await A.evaluate("window.__A.hurtSelf(120,'boss')")
         h1 = await A.evaluate("window.__A.self.hp")
         check("dodge grants brief invulnerability vs boss damage", h0 == h1, f"hp {h0}->{h1}")
-        await A.evaluate("window.__A.setHp(1); window.__A.damageNearest(4400)")
+        await A.evaluate("window.__A.setHp(1); window.__A.damageBoss(4400)")
         await A.wait_for_timeout(1700)
         enr = await A.evaluate("window.__A.openBoss().boss.enraged")
         bhp = await B.evaluate("window.__A.openBoss().hp")
@@ -167,7 +167,7 @@ async def main():
         await B.wait_for_timeout(900)
         await B.screenshot(path=f"{OUT}/08-boss-enraged.png")
         gA0 = await A.evaluate("window.__A.self.gold"); gB0 = await B.evaluate("window.__A.self.gold")
-        await A.evaluate("window.__A.damageNearest(9000)")
+        await A.evaluate("window.__A.damageBoss(9000)")
         await A.wait_for_timeout(1600)
         gA1 = await A.evaluate("window.__A.self.gold"); gB1 = await B.evaluate("window.__A.self.gold")
         deadBossA = await A.evaluate("window.__A.state.monsters.find(m=>m.def.isBoss).dead")
