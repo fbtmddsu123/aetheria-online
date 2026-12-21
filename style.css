@@ -264,7 +264,7 @@ body.touch #joystick { display: block; }
   #chatLog { max-height: 64px; font-size: 10.5px; }
   .chat-line { padding: 1px 5px; font-size: 10.5px; } .chat-line.sys { font-size: 10px; }
   #chatInputRow { display: none; margin-top: 3px; }
-  body.touch #chatInputRow.open { display: flex; }
+  #chatInputRow.open { display: flex; }
   #chatInput { height: 30px; font-size: 11.5px; } #btnChatSend { height: 30px; padding: 0 8px; font-size: 11px; }
   #btnChatToggle { display: block; left: 8px; bottom: 150px; width: 46px; height: 34px; font-size: 11px; }
   body.touch #chatWrap { bottom: 196px; }

@@ -206,6 +206,7 @@ async def main():
         try: await ctxB.close(); await browserB.close()
         except Exception: pass
         await A.wait_for_timeout(13000)
+        await A.set_viewport_size({"width": 640, "height": 420})
         await A.evaluate("window.__A.teleport(4, 8); window.__A.setCamYaw(Math.PI*0.8); window.__A.setYaw(Math.PI)")
         await A.wait_for_timeout(800)
 
