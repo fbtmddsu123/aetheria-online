@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#0b1020" />
+<title>AETHERIA ONLINE — 3D 오픈월드 MMORPG</title>
+<link rel="stylesheet" href="./style.css" />
+<link rel="icon" href="./icon.svg" type="image/svg+xml" />
+<script type="importmap">
+{"imports": {"three": "./vendor/three.module.min.js"}}
+</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<!-- ================= START SCREEN ================= -->
+<div id="startScreen">
+  <div class="start-vignette"></div>
+  <div class="start-inner">
+    <header class="logo">
+      <svg class="logo-emblem" viewBox="0 0 64 64" aria-hidden="true">
+        <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd27a"/><stop offset="1" stop-color="#ff5a3c"/></linearGradient></defs>
+        <polygon points="32,3 58,16 58,44 32,61 6,44 6,16" fill="none" stroke="url(#lg)" stroke-width="3"/>
+        <polygon points="32,11 50,21 32,52 14,21" fill="url(#lg)" opacity="0.9"/>
+        <polygon points="32,11 50,21 32,28 14,21" fill="#fff" opacity="0.35"/>
+      </svg>
+      <h1>AETHERIA <span>ONLINE</span></h1>
+      <p class="tagline">끝없이 이어진 3D 오픈월드 · 실시간 멀티플레이 MMORPG</p>
+    </header>
+
+    <section class="start-panel">
+      <div class="name-row">
+        <label for="nameInput">모험가 이름</label>
+        <div class="name-input-wrap">
+          <input id="nameInput" maxlength="12" autocomplete="off" spellcheck="false" />
+          <button id="btnRandomName" type="button" title="랜덤 이름">랜덤</button>
+        </div>
+      </div>
+
+      <div class="class-cards" id="classCards"></div>
+
+      <div class="start-actions">
+        <button id="btnStart" type="button">모험 시작</button>
+        <div id="netStatus" class="net-status"><i class="dot"></i><span>실시간 중계 서버 연결 중…</span></div>
+      </div>
+    </section>
+
+    <footer class="start-foot">
+      <span><b>PC</b> WASD 이동 · 마우스 조준 · 좌클릭/1 공격 · 2·3 스킬 · Shift/Space 회피 · 4 포션 · F 대화 · I 인벤토리 · 우드래그 카메라</span>
+      <span><b>모바일</b> 왼쪽 조이스틱 이동 · 오른쪽 버튼 공격/스킬/회피 · 화면 드래그 카메라</span>
+    </footer>
+  </div>
+</div>
+
+<!-- ================= HUD ================= -->
+<div id="hud" class="hidden">
+  <div id="playerFrame">
+    <div id="pfEmblem"></div>
+    <div id="pfMain">
+      <div class="pf-top"><span id="pfName">모험가</span><span id="pfLvl">Lv.1</span></div>
+      <div class="bar hp"><i id="pfHpFill"></i><span id="pfHpText">220 / 220</span></div>
+      <div class="bar mp"><i id="pfMpFill"></i><span id="pfMpText">70 / 70</span></div>
+      <div class="bar xp"><i id="pfXpFill"></i></div>
+      <div class="pf-bottom"><span id="pfGold">0 G</span><span id="pfClass">검사</span></div>
+    </div>
+  </div>
+
+  <div id="questTracker">
+    <div class="qt-head"><span class="qt-tag">퀘스트</span><span id="qtStatus"></span></div>
+    <div id="qtTitle">—</div>
+    <div id="qtDesc"></div>
+    <div class="qt-progress"><i id="qtFill"></i></div>
+    <div class="qt-foot"><span id="qtCount">0 / 0</span><span id="qtReward"></span></div>
+  </div>
+
+  <div id="zoneBanner"><div class="zb-name"></div><div class="zb-sub"></div></div>
+
+  <div id="bossBar" class="hidden">
+    <div class="bb-top"><span id="bbName">심연의 화염 군주 이그니스</span><span id="bbLvl">Lv.20</span></div>
+    <div class="bb-bar"><i id="bbFill"></i><span id="bbText"></span></div>
+    <div id="bbPhase"></div>
+  </div>
+
+  <div id="minimapWrap">
+    <canvas id="minimap" width="220" height="220"></canvas>
+    <div id="onlineBadge"><i class="dot"></i><span id="onlineText">1명 접속</span></div>
+  </div>
+
+  <div id="topBtns">
+    <button id="btnBag" type="button" title="인벤토리 (I)">가방</button>
+    <button id="btnHelp" type="button" title="도움말">?</button>
+  </div>
+
+  <div id="chatWrap">
+    <div id="chatLog"></div>
+    <div id="chatInputRow">
+      <input id="chatInput" maxlength="120" placeholder="Enter — 채팅 입력" autocomplete="off" />
+      <button id="btnChatSend" type="button">전송</button>
+    </div>
+  </div>
+  <button id="btnChatToggle" type="button">채팅</button>
+
+  <div id="joystick"><div id="stickBase"><div id="stickKnob"></div></div><span class="joy-label">이동</span></div>
+
+  <div id="skillBar">
+    <div class="skill-group" id="skillGroup"></div>
+    <div class="sub-group">
+      <button class="act-btn potion" id="btnPotion" type="button"><span class="act-icon"></span><span class="act-key">4</span><span class="act-count" id="potionCount">3</span></button>
+      <button class="act-btn dodge" id="btnDodge" type="button"><span class="act-icon"></span><span class="act-key">Shift</span></button>
+    </div>
+  </div>
+
+  <button id="interactBtn" type="button" class="hidden"></button>
+
+  <div id="toasts"></div>
+
+  <div id="dialogue" class="hidden">
+    <div class="dlg-head"><span id="dlgTag">NPC</span><span id="dlgTitle"></span></div>
+    <div id="dlgText"></div>
+    <div id="dlgOptions"></div>
+  </div>
+
+  <div id="modal" class="hidden">
+    <div id="modalCard">
+      <div class="modal-head"><span id="modalTitle"></span><button id="modalClose" type="button">✕</button></div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <div id="deathScreen" class="hidden">
+    <div class="death-card">
+      <h2>쓰러졌습니다</h2>
+      <p id="deathMsg">성소의 성채 분수에서 부활합니다…</p>
+      <button id="btnRespawn" type="button">지금 부활</button>
+    </div>
+  </div>
+</div>
+
+<div id="fatal" class="hidden"></div>
+
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
