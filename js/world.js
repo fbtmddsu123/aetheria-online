@@ -455,7 +455,6 @@ export function createWorld(scene) {
   {
     const arch = mesh(gateG, new THREE.TorusGeometry(4.15, 0.5, 14, 40, Math.PI), texMat('stoneWall', {repeat: [6, 1], rough: 0.85, color: 0xd8cbb2}), {x: 0, y: 4.05, z: 20.2});
     mesh(gateG, new THREE.TorusGeometry(3.62, 0.15, 8, 40, Math.PI), goldMat, {x: 0, y: 4.05, z: 20.2});
-    mesh(gateG, new THREE.OctahedronGeometry(0.36, 0), emissiveMat(0xffcf7a, 1.3, {rough: 0.2}), {x: 0, y: 8.55, z: 20.3});
     // banners hanging from the arch
     for (const bx of [-2.2, 2.2]) {
       const bxPos = bx, bz = 20.0;
