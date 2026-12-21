@@ -287,9 +287,9 @@ export function createWorld(scene) {
 
   /* ---------------- roads ---------------- */
   const roadMat = texMat('dirt', {repeat: [1, 1], rough: 1, normalScale: 1.3, polygonOffset: true});
-  scene.add(makeRoad([[0, 21], [4, 28], [14, 31], [30, 22], [46, 6], [56, -8], [62, -22]], 4.2, roadMat));
-  scene.add(makeRoad([[0, 21], [-5, 28], [-16, 30], [-32, 20], [-48, 4], [-58, -10], [-62, -24]], 4.2, roadMat));
-  scene.add(makeRoad([[0, 21], [1, 34], [-2, 50], [1, 64], [0, 76]], 4.8, roadMat));
+  scene.add(makeRoad([[0, 23], [4, 29], [14, 32], [30, 22], [46, 6], [56, -8], [62, -22]], 4.2, roadMat));
+  scene.add(makeRoad([[0, 23], [-5, 29], [-16, 31], [-32, 20], [-48, 4], [-58, -10], [-62, -24]], 4.2, roadMat));
+  scene.add(makeRoad([[0, 23], [1, 35], [-2, 50], [1, 64], [0, 76]], 4.8, roadMat));
 
   /* =========================================================
      SANCTUARY TOWN
@@ -297,7 +297,7 @@ export function createWorld(scene) {
   const town = new THREE.Group(); scene.add(town);
   // plaza paving
   const plazaMat = texMat('stonePaving', {repeat: [10, 10], rough: 0.95, normalScale: 1.25});
-  const plaza = mesh(town, new THREE.CircleGeometry(21, 72), plazaMat, {y: 0.06, rx: -Math.PI / 2, cast: false, recv: true});
+  const plaza = mesh(town, new THREE.CircleGeometry(24.4, 72), plazaMat, {y: 0.06, rx: -Math.PI / 2, cast: false, recv: true});
   const goldMat = plainMat(0xd8ab4e, {rough: 0.28, metal: 1.0, env: true, envI: 1.15, emissive: 0x4a3308, ei: 0.35});
   for (const [rIn, rOut] of [[6.7, 7.25], [13.2, 13.62], [19.2, 19.95]]) {
     const ring = mesh(town, new THREE.RingGeometry(rIn, rOut, 96), goldMat, {y: 0.085, rx: -Math.PI / 2, cast: false, recv: true});
@@ -421,22 +421,21 @@ export function createWorld(scene) {
   const wallMatBig = texMat('stoneWall', {repeat: [10, 2], rough: 0.9, color: 0xd8ccb4, side: THREE.DoubleSide, normalScale: 1.3});
   const wallMatB = texMat('stoneWall', {repeat: [4, 1], rough: 0.9, color: 0xc8bba2, normalScale: 1.3});
   // curved curtain walls flanking the gate: arc centered origin radius 21 from ±18°..±62° around +z
-  for (const [a0, a1] of [[0.34, 1.15], [-1.15, -0.34]]) {
+  for (const [a0, a1] of [[0.29, 1.16], [-1.16, -0.29]]) {
     const thetaStart = Math.PI / 2 - a1 + 0, thetaLength = (a1 - a0);
-    const wall = mesh(gateG, new THREE.CylinderGeometry(22.4, 22.8, 4.8, 28, 1, true, thetaStart, thetaLength), wallMatBig, {y: 2.4, cast: true, recv: true});
+    const wall = mesh(gateG, new THREE.CylinderGeometry(25.0, 25.4, 4.8, 32, 1, true, thetaStart, thetaLength), wallMatBig, {y: 2.4, cast: true, recv: true});
     // top walkway
-    const len = 22.4 * thetaLength;
-    for (let i = 0; i <= 12; i++) {
-      const a = a0 + (i / 12) * (a1 - a0);
-      const x = Math.sin(a) * 22.4, z = Math.cos(a) * 22.4;
+    for (let i = 0; i <= 14; i++) {
+      const a = a0 + (i / 14) * (a1 - a0);
+      const x = Math.sin(a) * 25.0, z = Math.cos(a) * 25.0;
       if (i % 2 === 0) mesh(gateG, roundedBoxGeo(0.72, 0.72, 0.6, 0.16), wallMatB, {x, y: 5.15, z, ry: a + Math.PI / 2, cast: true});
     }
     // base plinth arc
-    mesh(gateG, new THREE.CylinderGeometry(22.9, 23.1, 0.7, 28, 1, true, thetaStart, thetaLength), wallMatB, {y: 0.35, cast: false, recv: true});
+    mesh(gateG, new THREE.CylinderGeometry(25.5, 25.7, 0.7, 32, 1, true, thetaStart, thetaLength), wallMatB, {y: 0.35, cast: false, recv: true});
   }
   // gate towers
   for (const sx of [-5.1, 5.1]) {
-    const tg = new THREE.Group(); tg.position.set(sx, 0, 20.2); gateG.add(tg);
+    const tg = new THREE.Group(); tg.position.set(sx, 0, 22.6); gateG.add(tg);
     mesh(tg, latheGeo([[1.72, 0], [1.78, 0.8], [1.6, 2.4], [1.5, 5.6], [1.66, 5.9], [1.5, 6.05], [1.3, 6.05]], 24), texMat('stoneWall', {repeat: [4, 3], rough: 0.9, color: 0xd4c7ae}), {cast: true, recv: true});
     // battlement ring
     for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; mesh(tg, roundedBoxGeo(0.62, 0.7, 0.5, 0.16), wallMatB, {x: Math.cos(a) * 1.34, y: 6.35, z: Math.sin(a) * 1.34, ry: -a + Math.PI / 2}); }
@@ -449,15 +448,15 @@ export function createWorld(scene) {
       const wg = new THREE.Group(); wg.position.set(Math.sin(a) * 1.58, 3.4, Math.cos(a) * 1.58); wg.rotation.y = a; tg.add(wg);
       mesh(wg, new THREE.ShapeGeometry(archShape(0.5, 0.95), 6), windowMat, {cast: false});
     }
-    collAdd(sx, 20.2, 1.55);
+    collAdd(sx, 22.6, 1.55);
   }
   // gate arch spanning between towers (wide opening so the camera can see through)
   {
-    const arch = mesh(gateG, new THREE.TorusGeometry(4.15, 0.5, 14, 40, Math.PI), texMat('stoneWall', {repeat: [6, 1], rough: 0.85, color: 0xd8cbb2}), {x: 0, y: 4.05, z: 20.2});
-    mesh(gateG, new THREE.TorusGeometry(3.62, 0.15, 8, 40, Math.PI), goldMat, {x: 0, y: 4.05, z: 20.2});
+    const arch = mesh(gateG, new THREE.TorusGeometry(4.15, 0.5, 14, 40, Math.PI), texMat('stoneWall', {repeat: [6, 1], rough: 0.85, color: 0xd8cbb2}), {x: 0, y: 4.05, z: 22.6});
+    mesh(gateG, new THREE.TorusGeometry(3.62, 0.15, 8, 40, Math.PI), goldMat, {x: 0, y: 4.05, z: 22.6});
     // banners hanging from the arch
     for (const bx of [-2.2, 2.2]) {
-      const bxPos = bx, bz = 20.0;
+      const bxPos = bx, bz = 22.4;
       mesh(gateG, new THREE.CylinderGeometry(0.06, 0.08, 1.0, 8), frameMat, {x: bxPos, y: 6.7, z: bz, rz: Math.PI / 2});
       const bm = texMat('cloth', {repeat: [1, 2], rough: 0.9, color: bx < 0 ? 0xa83445 : 0x3a5c9a, side: THREE.DoubleSide});
       const banner = mesh(gateG, new THREE.PlaneGeometry(1.0, 2.0, 4, 8), bm, {x: bxPos, y: 5.6, z: bz, cast: true});
@@ -471,8 +470,8 @@ export function createWorld(scene) {
     }
     // gate lanterns (braziers; emissive + bloom only to keep light count low)
     for (const sx of [-3.4, 3.4]) {
-      mesh(gateG, new THREE.SphereGeometry(0.2, 12, 10), emissiveMat(0xffc46a, 1.4), {x: sx, y: 4.3, z: 21.6, cast: false});
-      mesh(gateG, latheGeo([[0.26, 3.95], [0.12, 4.08], [0.17, 4.2], [0.24, 4.26]], 12), frameMat, {x: sx, y: 0, z: 21.6});
+      mesh(gateG, new THREE.SphereGeometry(0.2, 12, 10), emissiveMat(0xffc46a, 1.4), {x: sx, y: 4.3, z: 24.0, cast: false});
+      mesh(gateG, latheGeo([[0.26, 3.95], [0.12, 4.08], [0.17, 4.2], [0.24, 4.26]], 12), frameMat, {x: sx, y: 0, z: 24.0});
     }
   }
 

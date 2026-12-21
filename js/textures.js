@@ -419,12 +419,12 @@ export function buildWorldGroundTexture(SIZE = 1024, extent = 130) {
       ctx.stroke(); ctx.restore();
     }
   };
-  road([[0, 21], [4, 28], [14, 31], [30, 22], [46, 6], [56, -8], [62, -22]], 34, 15);
-  road([[0, 21], [-5, 28], [-16, 30], [-32, 20], [-48, 4], [-58, -10], [-62, -24]], 34, 15);
-  road([[0, 21], [1, 34], [-2, 50], [1, 64], [0, 76]], 38, 17);
-  // town plaza circle glow-free subtle paving ring
+  road([[0, 23], [4, 29], [14, 32], [30, 22], [46, 6], [56, -8], [62, -22]], 34, 15);
+  road([[0, 23], [-5, 29], [-16, 31], [-32, 20], [-48, 4], [-58, -10], [-62, -24]], 34, 15);
+  road([[0, 23], [1, 35], [-2, 50], [1, 64], [0, 76]], 38, 17);
+  // town plaza circle subtle paving blend
   {
-    const [cx, cy] = toPx(0, 0); const rad = (21 / (extent * 2)) * SIZE;
+    const [cx, cy] = toPx(0, 0); const rad = (24.4 / (extent * 2)) * SIZE;
     const g = ctx.createRadialGradient(cx, cy, rad * 0.2, cx, cy, rad);
     g.addColorStop(0, 'rgba(120,108,86,0.55)'); g.addColorStop(0.75, 'rgba(110,98,78,0.45)'); g.addColorStop(1, 'rgba(110,98,78,0)');
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.fill();
