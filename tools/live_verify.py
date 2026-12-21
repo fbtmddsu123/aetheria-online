@@ -38,7 +38,7 @@ async def main():
         print(("PASS " if cond else "FAIL ") + label + (f" :: {extra}" if extra else ""), flush=True)
 
     async with async_playwright() as p:
-        ARGS = ["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--autoplay-policy=no-user-gesture-required"]
+        ARGS = ["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--autoplay-policy=no-user-gesture-required","--disable-gpu-watchdog"]
         browser = await p.chromium.launch(args=ARGS)
         stA, stB, stM = {"logs": [], "bad": []}, {"logs": [], "bad": []}, {"logs": [], "bad": []}
 
@@ -101,7 +101,7 @@ async def main():
         check("solo boss enrages below 50% HP", bool(bo2 and bo2["enr"]), str(bo2))
         await shot(A, f"{OUT}/08-boss-enraged.png")
         await A.evaluate("window.__A.teleport(0, 9); window.__A.setCamYaw(Math.PI); window.__A.setYaw(Math.PI); window.__A.setHp(1)")
-        await A.wait_for_timeout(1200)
+        await A.wait_for_timeout(4500)
 
         # ================= B: second player (own browser process) =================
         browserB = await p.chromium.launch(args=ARGS)

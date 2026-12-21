@@ -292,6 +292,10 @@ function ensurePeerAvatar(id, d) {
 }
 
 function handleNetMessage(d) {
+  // ignore gameplay traffic until this client has entered the world
+  if (!started || !state.self) {
+    if (d.t !== 'hi' && d.t !== 'p') return;
+  }
   switch (d.t) {
     case 'hi': case 'p': {
       if (!started) return;
@@ -697,6 +701,15 @@ function simulateBoss(m, dt, players, now) {
   for (const pl of players) { const d = dist2d(pl.x, pl.z, m.x, m.z); if (d < bd) { bd = d; target = pl; } }
   const targetInArena = target && dist2d(target.x, target.z, WORLD.bossPos.x, WORLD.bossPos.z) < 27;
   const recentlyHit = m.lastHitAt && (now - m.lastHitAt < 4);
+  // if the fight is abandoned (nobody left inside the arena), the boss returns to a full reset
+  if (B.aggro && !targetInArena && !recentlyHit) {
+    B.engageT = (B.engageT || 0) + dt;
+    if (B.engageT > 2.5) {
+      B.aggro = false; m.aggro = false; m.state = 'idle'; B.casting = null; B.engageT = 0;
+      m.maxHp = def.hp; m.hp = def.hp; B.threshold = 0; B.enraged = false; B.playerCount = 1;
+      return;
+    }
+  } else { B.engageT = 0; }
   if (!B.aggro) {
     if (targetInArena || recentlyHit) {
       B.aggro = true; m.aggro = true;
