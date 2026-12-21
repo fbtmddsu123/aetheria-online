@@ -29,8 +29,8 @@ export const WORLD = {
 
 export const ZONES = [
   {id: 'town',    name: '성소의 성채',      en: 'Sanctuary Town',  cx: 0,   cz: 0,   r: 30, color: '#e2b96b', mapColor: '#8e7c52', ground: [0.40, 0.48, 0.30]},
-  {id: 'plains',  name: '에메랄드 평원',     en: 'Emerald Plains',  cx: 64,  cz: -22, r: 40, color: '#5fe08a', mapColor: '#2f8a4c', ground: [0.15, 0.46, 0.22]},
-  {id: 'ruins',   name: '고대 유적지',       en: 'Ancient Ruins',   cx: -62, cz: -24, r: 40, color: '#b9a7ff', mapColor: '#6c6580', ground: [0.19, 0.165, 0.14]},
+  {id: 'plains',  name: '에메랄드 평원',     en: 'Emerald Plains',  cx: 64,  cz: -22, r: 40, color: '#5fe08a', mapColor: '#2f8a4c', ground: [0.125, 0.40, 0.195]},
+  {id: 'ruins',   name: '고대 유적지',       en: 'Ancient Ruins',   cx: -62, cz: -24, r: 40, color: '#b9a7ff', mapColor: '#6c6580', ground: [0.205, 0.195, 0.25]},
   {id: 'caldera', name: '심연의 화산 지대',  en: 'Abyssal Caldera', cx: 0,   cz: 76,  r: 38, color: '#ff7a3c', mapColor: '#7a2f1f', ground: [0.065, 0.028, 0.024]}
 ];
 
@@ -85,15 +85,15 @@ export const CLASSES = {
     ]
   },
   mage: {
-    id: 'mage', name: '마법사', en: 'Arcane', role: '원거리 마법 · 광역',
-    desc: '유도 마법탄으로 안정적으로 견제하고, 운석 낙하와 빙결 파동으로 다수를 한 번에 제압하는 원거리 딜러.',
+    id: 'mage', name: '마법사', en: 'Arcane', role: '공간 절단 · 원거리 마법',
+    desc: '차원을 순식간에 베어 가르는 「공간 절단」으로 적을 조각내고, 유도 마법탄과 운석 낙하로 광역을 지배하는 공간 마법사.',
     color: '#8f7bff', accent: 0x8a6bff,
     base: {hp: 160, hpPer: 20, mp: 130, mpPer: 12, atk: 27, atkPer: 4.0, def: 4, defPer: 0.8, speed: 8.3},
     weaponName: '비전 스태프',
     skills: [
       {id: 'bolt', name: '유도 마법탄', icon: 'orb', cd: 0.52, mp: 4, mult: 1.1, range: 24, speed: 26, desc: '적을 추적하는 비전 마법탄'},
       {id: 'meteor', name: '운석 낙하', icon: 'meteor', cd: 8, mp: 24, mult: 2.7, radius: 4.2, delay: 0.85, range: 17, desc: '지정 지점에 운석 소환 · 광역 폭발'},
-      {id: 'frost', name: '빙결 파동', icon: 'frost', cd: 10, mp: 22, mult: 1.15, radius: 6.6, slow: 3.2, desc: '주위 6.6m 냉기 폭발 · 3초 둔화'}
+      {id: 'cleave', name: '공간 절단', icon: 'cleave', cd: 9, mp: 26, mult: 0.98, hits: 4, radius: 6.6, range: 16, desc: '전방 공간을 다중 참격으로 4연타 베어 가르기'}
     ]
   },
   ranger: {

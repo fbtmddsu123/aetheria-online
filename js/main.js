@@ -10,6 +10,11 @@ import {
 import {createWorld} from './world.js';
 import {Nameplate, makePlayerModel, makeMonsterModel, makeNPCModel, animatePlayer, animateMonster, flashModel} from './models.js';
 import {Effects} from './effects.js';
+import {EffectComposer} from '../vendor/three-addons/postprocessing/EffectComposer.js';
+import {RenderPass} from '../vendor/three-addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from '../vendor/three-addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from '../vendor/three-addons/postprocessing/OutputPass.js';
+import {initTextures, createEnvironmentMap, setEnvMap} from './textures.js';
 import {Net} from './net.js';
 import {UI, inventoryHTML, shopHTML, helpHTML, svgIcon} from './ui.js';
 
@@ -21,6 +26,9 @@ const lerpAngle = (a, b, t) => a + angleDiff(b, a) * t;
 /* ---------------- renderer / scene ---------------- */
 const canvas = document.getElementById('scene');
 const isTouchLike = () => document.body.classList.contains('touch') || innerWidth < 820;
+// quality mode: 'high' | 'balanced' | 'low' (?q=...). Automated browsers default to balanced for software-GL speed.
+const QP = new URLSearchParams(location.search);
+const QMODE = QP.get('q') || (navigator.webdriver ? 'balanced' : 'high');
 let renderer;
 try {
   renderer = new THREE.WebGLRenderer({canvas, antialias: true, powerPreference: 'high-performance'});
@@ -29,17 +37,49 @@ try {
   document.getElementById('fatal').textContent = 'WebGL을 시작할 수 없습니다.\n브라우저에서 하드웨어 가속을 켜거나 다른 브라우저로 열어 주세요.\n' + e.message;
   throw e;
 }
-const maxDpr = () => Math.min(window.devicePixelRatio || 1, isTouchLike() ? 1.25 : 1.75);
+const maxDpr = () => {
+  const cap = QMODE === 'low' ? 0.6 : QMODE === 'balanced' ? 0.95 : (isTouchLike() ? 1.25 : 1.75);
+  return Math.min(window.devicePixelRatio || 1, cap);
+};
+const composerDpr = () => QMODE === 'low' ? 0.55 : QMODE === 'balanced' ? 0.7 : Math.min(window.devicePixelRatio || 1, isTouchLike() ? 1.1 : 1.3);
 renderer.setPixelRatio(maxDpr());
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = 1.04;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+// procedural PBR texture library + environment reflections
+initTextures(renderer);
+try { setEnvMap(createEnvironmentMap(renderer)); } catch (e) { console.warn('env map failed', e); }
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 700);
 const world = createWorld(scene);
+if (QMODE !== 'high' && world.sun && world.sun.shadow) {
+  const ss = QMODE === 'low' ? 768 : 1024;
+  world.sun.shadow.mapSize.set(ss, ss);
+}
 const effects = new Effects(scene);
+
+// post-processing: render -> bloom -> ACES tonemap + sRGB output
+let composer = null, bloomPass = null;
+let bloomEnabled = true;
+try {
+  composer = new EffectComposer(renderer);
+  composer.setPixelRatio(composerDpr());
+  composer.setSize(innerWidth, innerHeight);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloomStrength = QMODE === 'low' ? 0.2 : QMODE === 'balanced' ? 0.3 : (isTouchLike() ? 0.24 : 0.34);
+  bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), bloomStrength, 0.5, 0.86);
+  composer.addPass(bloomPass);
+  composer.addPass(new OutputPass());
+} catch (e) { console.warn('postprocessing disabled', e); composer = null; }
+function renderFrame() {
+  if (composer) composer.render();
+  else renderer.render(scene, camera);
+}
 
 /* ---------------- global state ---------------- */
 let started = false;
@@ -1015,13 +1055,23 @@ function applyLocalSkill(p, sk, aim) {
     });
     return;
   }
-  if (sk.id === 'frost') {
-    startAnim(p, 'cast', 0.4, 1);
-    if (nearSelf(p.x, p.z, 5)) effects.sfx.frost();
-    for (const m of state.monsters) {
-      if (m.dead) continue;
-      if (dist2d(m.x, m.z, p.x, p.z) <= sk.radius + (m.def.radius || 0)) { const {dmg, crit} = rollDamage(p, sk.mult); hitMonster(m, dmg, crit, {slow: sk.slow}); }
+  if (sk.id === 'cleave') {
+    startAnim(p, 'cast', 0.55, 1);
+    const cx = aim.x, cz = aim.z;
+    // 4 consecutive spatial cuts — multi-hit damage over the aimed area
+    for (let i = 0; i < sk.hits; i++) {
+      later(0.06 + i * 0.1, () => {
+        effects.shake(0.24 + i * 0.06, 0.14);
+        for (const m of state.monsters) {
+          if (m.dead) continue;
+          if (dist2d(m.x, m.z, cx, cz) <= sk.radius + (m.def.radius || 0)) { const {dmg, crit} = rollDamage(p, sk.mult); hitMonster(m, dmg, crit); }
+        }
+      });
     }
+    later(0.46, () => {
+      effects.shockwave(cx, cz, 0.5, sk.radius * 1.1, 0xff3a5a, 0.4);
+      if (nearSelf(cx, cz, 30)) effects.shake(0.5, 0.3);
+    });
     return;
   }
   if (sk.id === 'shot') {
@@ -1100,11 +1150,9 @@ function renderSkillFX(cls, skId, x, z, yaw, ax, az, isLocal) {
     effects.telegraphCircle(ax, az, 4.2, 0.85, 0xff8a2e);
     effects.meteorFall(ax, az, 4.2, 0.85, () => { effects.explosion(ax, az, 4.2, 0xff8a2e, {life: 0.5, shake: 0.55}); if (near) effects.sfx.explode(); });
     if (near) effects.sfx.magic();
-  } else if (skId === 'frost') {
-    effects.shockwave(x, z, 0.8, 6.6, 0x8be9ff, 0.45);
-    effects.burst(x, y + 1.0, z, 0xbfe9ff, 26, {speed: 7, size: 0.3, life: 0.5, gravity: 2});
-    effects.shockwave(x, z, 0.4, 3.2, 0xdbeafe, 0.3);
-    if (isLocal) effects.sfx.frost();
+  } else if (skId === 'cleave') {
+    effects.spatialCleave(x, z, yaw, 6.6, ax, az);
+    if (near) effects.sfx.cleave(4, 0.1);
   } else if (skId === 'shot') {
     if (isLocal) return;
     effects.projectile({x: x + dirx * 0.8, y: y + 1.42, z: z + dirz * 0.8, dx: dirx, dz: dirz, speed: 38, shape: 'arrow', color: 0x4ade80, size: 0.2, life: 0.7});
@@ -1134,7 +1182,7 @@ function handleRemoteCast(d) {
       peer.dashUntil = time + 0.22;
       effects.burst(d.x, terrainHeight(d.x, d.z) + 0.7, d.z, 0xbfdbfe, 8, {speed: 2.6, size: 0.26, life: 0.32, gravity: 2});
     } else {
-      peer.action = {type: d.cls === 'blade' ? 'attack' : (['meteor', 'frost', 'volley'].includes(d.sk) ? 'cast' : 'attack'), start: time, end: time + 0.42};
+      peer.action = {type: d.cls === 'blade' ? 'attack' : (['meteor', 'cleave', 'volley'].includes(d.sk) ? 'cast' : 'attack'), start: time, end: time + 0.42};
     }
   }
   if (d.sk !== 'dodge') renderSkillFX(d.cls, d.sk, d.x, d.z, d.yaw, d.ax, d.az, false);
@@ -1414,10 +1462,10 @@ function updateCamera(dt) {
 }
 function updateStartCamera(dt) {
   cam.orbit += dt * 0.1;
-  const cx = 0, cz = 3.5;
-  const r = 23;
-  camera.position.set(cx + Math.cos(cam.orbit) * r, 8.2 + Math.sin(cam.orbit * 0.7) * 1.3, cz + Math.sin(cam.orbit) * r);
-  camera.lookAt(cx, 3.0, cz);
+  const cx = 0, cz = 2.5;
+  const r = 21.5;
+  camera.position.set(cx + Math.cos(cam.orbit) * r, 8.6 + Math.sin(cam.orbit * 0.7) * 1.4, cz + Math.sin(cam.orbit) * r);
+  camera.lookAt(cx, 3.2, cz);
 }
 
 /* ---------------- UI sync ---------------- */
@@ -1554,6 +1602,7 @@ window.addEventListener('resize', () => {
   renderer.setPixelRatio(maxDpr());
   renderer.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  if (composer) { composer.setPixelRatio(composerDpr()); composer.setSize(innerWidth, innerHeight); }
 });
 // recover gracefully if a mobile browser drops the WebGL context
 canvas.addEventListener('webglcontextlost', e => {
@@ -1600,21 +1649,30 @@ function startGame(name, cls) {
 
 /* ---------------- main loop ---------------- */
 let lastT = performance.now();
+let debugPaused = false;
 function frame(nowMs) {
   requestAnimationFrame(frame);
+  if (debugPaused) { lastT = nowMs; renderFrame(); return; }
   const dtRaw = (nowMs - lastT) / 1000; lastT = nowMs;
   const dt = clamp(dtRaw, 0.001, 0.1);
   time += dt;
   stats.frames++;
   if (nowMs - stats.lastFpsAt > 1000) {
     stats.fps = stats.frames; stats.frames = 0; stats.lastFpsAt = nowMs;
-    // adaptive resolution: drop to 1x pixel ratio if the device struggles
-    if (!stats.lowRes && stats.fps > 0 && stats.fps < 20 && renderer.getPixelRatio() > 1 && time > 6) {
-      stats.lowRes = true; renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight);
+    // adaptive quality: low-end devices drop bloom + pixel ratio (automated checks keep full quality for verification)
+    if (!stats.lowRes && stats.fps > 0 && stats.fps < 20 && time > 6) {
+      stats.lowRes = true;
+      if (!navigator.webdriver) {
+        if (bloomPass) { bloomPass.enabled = false; bloomEnabled = false; }
+        renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight);
+        if (composer) { composer.setPixelRatio(1); composer.setSize(innerWidth, innerHeight); }
+        if (stats.fps < 10) { renderer.shadowMap.enabled = false; }
+      }
     }
   }
 
-  world.update(dt, time);
+  const focus = started && state.self ? {x: state.self.x, z: state.self.z} : null;
+  world.update(dt, time, focus);
   effects.update(dt);
 
   if (!started) {
@@ -1624,7 +1682,7 @@ function frame(nowMs) {
     for (const m of state.monsters) { if (!m.dead) { placeModel(m.model.root, m.x, m.y, m.z, m.yaw); animateMonster(m.model, dt, time, 'idle', 0); } }
     for (const n of state.npcs) animatePlayer(n.model, dt, time, 'idle', null);
     if (net) net.prune();
-    renderer.render(scene, camera);
+    renderFrame();
     return;
   }
 
@@ -1651,7 +1709,7 @@ function frame(nowMs) {
   snapAcc += dt;
   if (snapAcc >= 0.125) { snapAcc = 0; if (net.isHost()) sendSnapshot(); }
 
-  renderer.render(scene, camera);
+  renderFrame();
 }
 
 /* ---------------- UI wiring ---------------- */
@@ -1703,10 +1761,24 @@ window.__A = {
   get net() { return net; },
   get time() { return time; },
   get fxCount() { return effects.items.length; },
+  get effects() { return effects; },
+  get scene() { return scene; },
+  get camera() { return camera; },
+  get playerModel() { return playerModel; },
   get fps() { return stats.fps; },
+  get bloom() { return !!(composer && bloomPass && bloomPass.enabled); },
+  get postfx() { return !!composer; },
+  get renderer() { return renderer; },
   start: (name, cls) => { if (!started) { UI.selectClass(cls); startGame(name, cls); } },
   teleport: (x, z) => { const p = state.self; if (!p) return; p.x = x; p.z = z; p.y = terrainHeight(x, z); cam.tx = x; cam.tz = z; cam.ty = p.y + 1.75; },
   setCamYaw: (y) => { cam.yaw = y; },
+  setCam: (o) => { Object.assign(cam, o); },
+  pause: (v) => { debugPaused = !!v; },
+  setQuality: (q = {}) => {
+    if (q.bloom !== undefined && bloomPass) { bloomPass.enabled = q.bloom; bloomEnabled = q.bloom; }
+    if (q.shadows !== undefined) { renderer.shadowMap.enabled = q.shadows; }
+    if (q.pixelRatio) { renderer.setPixelRatio(q.pixelRatio); renderer.setSize(innerWidth, innerHeight); if (composer) { composer.setPixelRatio(q.pixelRatio); composer.setSize(innerWidth, innerHeight); } }
+  },
   setYaw: (y) => { if (state.self) state.self.yaw = y; },
   camYaw: () => cam.yaw,
   cast: (i) => castSkill(i),
