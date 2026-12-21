@@ -348,6 +348,7 @@ function handleNetMessage(d) {
         m.netTarget = {x: e[1], z: e[2], yaw: e[3], st};
         if (!m.netInit) { m.netInit = true; m.x = e[1]; m.z = e[2]; m.yaw = e[3]; m.y = terrainHeight(e[1], e[2]); }
         m.hp = Math.max(0, e[4]);
+        if (e[6]) m.maxHp = e[6];
         if (m.netInit) updateMonsterPlate(m);
         if (m.netState !== st) {
           if (st === 3) triggerMonsterAttackVisual(m);
@@ -1446,8 +1447,8 @@ function sendSnapshot() {
   if (net.peers.size === 0) return;
   const ms = [];
   for (const m of state.monsters) {
-    if (m.dead) ms.push([m.id, 0, 0, 0, 0, 4]);
-    else ms.push([m.id, r1(m.x), r1(m.z), r2(m.yaw), Math.round(m.hp), stateCode(m)]);
+    if (m.dead) ms.push([m.id, 0, 0, 0, 0, 4, 0]);
+    else ms.push([m.id, r1(m.x), r1(m.z), r2(m.yaw), Math.round(m.hp), stateCode(m), Math.round(m.maxHp)]);
   }
   net.send({t: 'w', ms});
 }
@@ -1678,6 +1679,11 @@ window.__A = {
   setYaw: (y) => { if (state.self) state.self.yaw = y; },
   camYaw: () => cam.yaw,
   cast: (i) => castSkill(i),
+  damageBoss: (amount) => {
+    const b = state.monsters.find(m => m.def.isBoss); if (!b || b.dead) return null;
+    hitMonster(b, amount, false);
+    return {hp: b.hp, maxHp: b.maxHp};
+  },
   damageNearest: (amount) => {
     const p = state.self; if (!p) return;
     let best = null, bd = 1e9;
