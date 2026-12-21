@@ -477,14 +477,14 @@ export function createWorld(scene) {
 
   /* ---- lamp posts ---- */
   const lampMetal = texMat('metal', {repeat: [1, 2], rough: 0.35, metal: 0.95, env: true, envI: 1.1, color: 0x3d3a36});
-  const lampGlass = emissiveMat(0xffd88a, 1.15, {rough: 0.25, transparent: true, opacity: 0.85});
+  const lampGlass = emissiveMat(0xffbe62, 0.82, {rough: 0.3, transparent: true, opacity: 0.78});
   for (let i = 0; i < 6; i++) {
     const a = i * Math.PI / 3 + Math.PI / 6;
     const x = Math.cos(a) * 15.4, z = Math.sin(a) * 15.4;
     const lg = new THREE.Group(); lg.position.set(x, 0, z); town.add(lg);
     mesh(lg, latheGeo([[0.32, 0], [0.3, 0.22], [0.18, 0.4], [0.13, 0.8], [0.1, 2.2], [0.13, 3.1], [0.22, 3.25], [0.1, 3.34]], 14), lampMetal, {cast: true});
     mesh(lg, latheGeo([[0.1, 3.3], [0.26, 3.42], [0.3, 3.72], [0.18, 3.88], [0.06, 3.92]], 14), lampGlass, {cast: false});
-    mesh(lg, new THREE.SphereGeometry(0.19, 12, 10), emissiveMat(0xffe2a0, 1.5), {y: 3.62, cast: false});
+    mesh(lg, new THREE.SphereGeometry(0.17, 12, 10), emissiveMat(0xffcf7a, 1.05), {y: 3.62, cast: false});
     for (const [rx, rz] of [[0, 0], [Math.PI / 2, 0]]) mesh(lg, new THREE.TorusGeometry(0.31, 0.025, 6, 14), lampMetal, {y: 3.62, rx, rz});
   }
 
