@@ -15,6 +15,17 @@ async def wait_for(page, expr, timeout=30000, interval=400):
         await page.wait_for_timeout(interval)
     return False
 
+async def shot(page, path):
+    for attempt in range(4):
+        try:
+            await page.wait_for_timeout(250)
+            await page.screenshot(path=path, timeout=20000)
+            return True
+        except Exception as e:
+            print("   (screenshot retry", attempt + 1, str(e)[:60], ")", flush=True)
+            await page.wait_for_timeout(900)
+    return False
+
 def attach(page, name, state):
     page.on("console", lambda m: state["logs"].append(f"[{name}:{m.type}] {m.text[:240]}") if m.type == "error" else None)
     page.on("pageerror", lambda e: state["logs"].append(f"[{name}:pageerror] {e}"))
@@ -27,25 +38,25 @@ async def main():
         print(("PASS " if cond else "FAIL ") + label + (f" :: {extra}" if extra else ""), flush=True)
 
     async with async_playwright() as p:
-        browser = await p.chromium.launch(args=["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--autoplay-policy=no-user-gesture-required"])
+        browser = await p.chromium.launch(args=["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--autoplay-policy=no-user-gesture-required","--disable-gpu-watchdog"])
         stA, stB, stM = {"logs": [], "bad": []}, {"logs": [], "bad": []}, {"logs": [], "bad": []}
 
-        # ================= A: desktop =================
-        ctxA = await browser.new_context(viewport={"width": 1440, "height": 900}, device_scale_factor=1)
+        # ================= A: desktop (single context) =================
+        ctxA = await browser.new_context(viewport={"width": 1360, "height": 850}, device_scale_factor=1)
         A = await ctxA.new_page(); attach(A, "A", stA)
         await A.goto(BASE + "?t=" + str(int(time.time())), wait_until="load", timeout=90000)
         await A.wait_for_timeout(3500)
         check("A live site loads with WebGL", await A.evaluate("(()=>{const c=document.getElementById('scene'); const gl=c.getContext('webgl2')||c.getContext('webgl'); return !!gl})()"))
         await wait_for(A, "window.__A && window.__A.net.channel.openCount > 0", 15000)
         check("A realtime relay connected", await A.evaluate("window.__A.net.channel.openCount") > 0, f"relays={await A.evaluate('window.__A.net.channel.openCount')}")
-        await A.screenshot(path=f"{OUT}/01-start-class-select.png")
+        await shot(A, f"{OUT}/01-start-class-select.png")
         await A.locator('.class-card[data-cls="blade"]').click()
         await A.locator('#nameInput').fill("달빛기사")
         await A.locator('#btnStart').click()
         await wait_for(A, "window.__A && window.__A.started")
         await A.wait_for_timeout(1800)
         check("A starts game (blade)", await A.evaluate("window.__A.self.cls") == "blade")
-        # dummy attack in town: move next to the middle dummy, face it (no mouse aim so facing is used)
+        # dummy attack in town
         await A.evaluate("window.__A.teleport(0, 14.8); window.__A.setYaw(Math.PI)")
         await A.wait_for_timeout(500)
         for i in range(3):
@@ -53,7 +64,7 @@ async def main():
         await A.wait_for_timeout(500)
         dmg = await A.evaluate("window.__A.monsters().filter(m=>m.type==='dummy').reduce((a,m)=>a+(m.maxHp-m.hp),0)")
         check("A damages training dummy (3-hit combo)", dmg > 0, f"dummy damage={dmg}")
-        await A.screenshot(path=f"{OUT}/02-sanctuary-town.png")
+        await shot(A, f"{OUT}/02-sanctuary-town.png")
         # plains combat
         ms = await A.evaluate("window.__A.monsters()")
         slime = [m for m in ms if m["type"] == "slime"][0]
@@ -62,19 +73,37 @@ async def main():
         await A.evaluate("window.__A.setYaw(Math.atan2(%f - window.__A.self.x, %f - window.__A.self.z))" % (slime["x"], slime["z"]))
         await A.keyboard.press("Digit3"); await A.wait_for_timeout(500)
         await A.keyboard.press("Digit1"); await A.wait_for_timeout(450)
-        await A.screenshot(path=f"{OUT}/03-emerald-plains-combat.png")
+        await shot(A, f"{OUT}/03-emerald-plains-combat.png")
         hp_now = await A.evaluate("window.__A.state.monsters.find(m=>m.id==%d).hp" % slime["id"])
         check("A plains combat hits slime", hp_now < slime["hp"], f"hp {slime['hp']} -> {hp_now}")
         # ruins
         golem = [m for m in ms if m["type"] == "golem"][0]
         await A.evaluate(f"window.__A.teleport({golem['x']+5}, {golem['z']+5}); window.__A.setCamYaw(Math.PI*0.75); window.__A.setYaw(Math.atan2({golem['x']}-({golem['x']}+5), {golem['z']}-({golem['z']}+5)))")
         await A.wait_for_timeout(1700)
-        await A.screenshot(path=f"{OUT}/04-ancient-ruins.png")
+        await shot(A, f"{OUT}/04-ancient-ruins.png")
         check("A enters ruins zone", await A.evaluate("window.__A.state.zoneIdx") == 2, f"zone={await A.evaluate('window.__A.state.zoneIdx')}")
-        await A.evaluate("window.__A.teleport(0, 9); window.__A.setCamYaw(Math.PI); window.__A.setYaw(Math.PI)")
+
+        # ================= solo boss hero shots (single WebGL context) =================
+        await A.evaluate("window.__A.teleport(0, 61); window.__A.setCamYaw(0); window.__A.setYaw(0); window.__A.setHp(1)")
+        await wait_for(A, "window.__A.openBoss() && window.__A.openBoss().boss && window.__A.openBoss().boss.aggro", 15000)
+        check("solo boss wakes up in the caldera arena", await A.evaluate("window.__A.openBoss().boss.aggro") == True)
+        bo = None
+        for i in range(24):
+            await A.wait_for_timeout(600)
+            bo = await A.evaluate("(()=>{const b=window.__A.openBoss(); return b && b.boss ? {pat:b.boss.patternIdx, cast:b.boss.casting, hp:b.hp, max:b.maxHp} : null})()")
+            if bo and bo["pat"] and bo["cast"] and bo["cast"].get("kind") == "pattern": break
+        check("solo boss uses telegraphed patterns (nova/breath/meteor)", bool(bo and bo["pat"]), str(bo))
+        await shot(A, f"{OUT}/06-boss-ignis.png")
+        await A.evaluate("window.__A.setHp(1); window.__A.damageBoss(2400)")
+        await A.wait_for_timeout(1800)
+        bo2 = await A.evaluate("(()=>{const b=window.__A.openBoss(); return b && b.boss ? {hp:b.hp, max:b.maxHp, enr:b.boss.enraged} : null})()")
+        check("solo boss enrages below 50% HP", bool(bo2 and bo2["enr"]), str(bo2))
+        await shot(A, f"{OUT}/08-boss-enraged.png")
+        await A.evaluate("window.__A.teleport(0, 9); window.__A.setCamYaw(Math.PI); window.__A.setYaw(Math.PI); window.__A.setHp(1)")
+        await A.wait_for_timeout(1200)
 
         # ================= B: second player =================
-        ctxB = await browser.new_context(viewport={"width": 1024, "height": 640}, device_scale_factor=1)
+        ctxB = await browser.new_context(viewport={"width": 960, "height": 600}, device_scale_factor=1)
         B = await ctxB.new_page(); attach(B, "B", stB)
         await B.goto(BASE + "?t=" + str(int(time.time()) + 7), wait_until="load", timeout=90000)
         await B.wait_for_timeout(3000)
@@ -130,9 +159,11 @@ async def main():
         await A.evaluate("window.__A.teleport(0, 7); window.__A.setCamYaw(Math.PI); window.__A.setYaw(Math.PI)")
         await B.evaluate("window.__A.teleport(1.6, 9.5); window.__A.setCamYaw(Math.PI); window.__A.setYaw(Math.PI)")
         await A.wait_for_timeout(1800)
-        await A.screenshot(path=f"{OUT}/05-two-players-town.png")
+        await shot(A, f"{OUT}/05-two-players-town.png")
 
-        # ================= boss fight: A + B =================
+        # ================= boss sync test: A + B (small viewports to keep software GL light) =================
+        await A.set_viewport_size({"width": 800, "height": 500}); await B.set_viewport_size({"width": 760, "height": 480})
+        await A.wait_for_timeout(500)
         await A.evaluate("window.__A.teleport(0, 61); window.__A.setCamYaw(0); window.__A.setYaw(0); window.__A.setHp(1)")
         await B.evaluate("window.__A.teleport(3.5, 64); window.__A.setCamYaw(0); window.__A.setYaw(0); window.__A.setHp(1)")
         await A.wait_for_timeout(1500)
@@ -145,12 +176,11 @@ async def main():
             if bo and bo["pat"] and bo["cast"] and bo["cast"].get("kind") == "pattern":
                 gotPattern = True; break
         check("boss uses telegraphed patterns (nova/breath/meteor)", gotPattern, f"info={bo}")
-        await A.screenshot(path=f"{OUT}/06-boss-ignis.png")
-        await B.screenshot(path=f"{OUT}/07-boss-ignis-player2-view.png")
         hpA = (await A.evaluate("window.__A.openBoss()"))["hp"]
         hpB = (await B.evaluate("window.__A.openBoss()"))["hp"]
         maxB = (await B.evaluate("window.__A.openBoss()"))["maxHp"]
         check("boss HP bar shared & synchronized", await A.locator("#bossBar").is_visible() and await B.locator("#bossBar").is_visible() and abs(hpA - hpB) <= 1, f"A={hpA} B={hpB} max={maxB}")
+        await shot(B, f"{OUT}/07-boss-player2-view.png")
         fxB = await B.evaluate("window.__A.fxCount")
         check("boss telegraphs/VFX visible to other player", fxB > 0, f"B fx={fxB}")
         await A.keyboard.press("ShiftLeft"); await A.wait_for_timeout(60)
@@ -164,8 +194,6 @@ async def main():
         bhp = await B.evaluate("window.__A.openBoss().hp")
         phaseTxt = await B.locator("#bbPhase").inner_text()
         check("boss enrages below 50% HP and enrage state syncs", bool(enr) and bhp < maxB * 0.52 and ("격노" in phaseTxt or "광폭" in phaseTxt), f"enraged={enr} B sees hp={bhp}/{maxB} phase='{phaseTxt}'")
-        await B.wait_for_timeout(900)
-        await B.screenshot(path=f"{OUT}/08-boss-enraged.png")
         gA0 = await A.evaluate("window.__A.self.gold"); gB0 = await B.evaluate("window.__A.self.gold")
         await A.evaluate("window.__A.damageBoss(9000)")
         await A.wait_for_timeout(1600)
@@ -175,18 +203,19 @@ async def main():
         check("boss rewards both players", gA1 > gA0 and gB1 > gB0, f"A {gA0}->{gA1}, B {gB0}->{gB1}")
         check("boss bar hides after kill", await A.evaluate("document.getElementById('bossBar').classList.contains('hidden')"))
 
-        # close B before mobile to keep at most 2 WebGL contexts alive
         await ctxB.close()
         await A.wait_for_timeout(13000)
+        await A.set_viewport_size({"width": 1360, "height": 850})
         await A.evaluate("window.__A.teleport(4, 8); window.__A.setCamYaw(Math.PI*0.8); window.__A.setYaw(Math.PI)")
+        await A.wait_for_timeout(800)
 
-        # ================= M: mobile 390x844 =================
+        # ================= M: mobile 390x844 (2 WebGL contexts: A + M) =================
         ctxM = await browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True, locale="ko-KR",
             user_agent="Mozilla/5.0 (Linux; Android 14; SM-S911N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36")
         M = await ctxM.new_page(); attach(M, "M", stM)
         await M.goto(BASE + "?t=" + str(int(time.time()) + 13), wait_until="load", timeout=90000)
         await M.wait_for_timeout(3500)
-        await M.screenshot(path=f"{OUT}/09-mobile-start.png")
+        await shot(M, f"{OUT}/09-mobile-start.png")
         await M.locator('.class-card[data-cls="mage"]').tap()
         await M.locator('#nameInput').fill("별빛마도사")
         await M.locator('#btnStart').tap()
@@ -217,7 +246,6 @@ async def main():
         await M.wait_for_timeout(600)
         cd1 = await M.evaluate("window.__A.self.cds[1] - window.__A.time")
         check("mobile skill button casts (meteor on cooldown)", cd1 > 0, f"remain={cd1:.2f}")
-        # mobile plains combat screenshot
         mms = await M.evaluate("window.__A.monsters()")
         msl = [m for m in mms if m["type"] == "goblin"][0]
         await M.evaluate(f"window.__A.teleport({msl['x']+2.5}, {msl['z']+2.5}); window.__A.setCamYaw(Math.PI); window.__A.setYaw(Math.atan2({msl['x']}-({msl['x']}+2.5), {msl['z']}-({msl['z']}+2.5)))")
@@ -226,14 +254,13 @@ async def main():
         await M.wait_for_timeout(350)
         await M.locator('#skillGroup .skill-btn[data-idx="0"]').tap()
         await M.wait_for_timeout(700)
-        await M.screenshot(path=f"{OUT}/10-mobile-combat.png")
-        # mobile town screenshot
+        await shot(M, f"{OUT}/10-mobile-combat.png")
         await M.evaluate("window.__A.teleport(0, 15.5); window.__A.setCamYaw(Math.PI); window.__A.setYaw(Math.PI)")
         await M.wait_for_timeout(1400)
-        await M.screenshot(path=f"{OUT}/11-mobile-town.png")
+        await shot(M, f"{OUT}/11-mobile-town.png")
         await M.locator('#btnBag').tap(); await M.wait_for_timeout(500)
         check("mobile inventory modal opens", await M.locator("#modal").is_visible())
-        await M.screenshot(path=f"{OUT}/12-mobile-inventory.png")
+        await shot(M, f"{OUT}/12-mobile-inventory.png")
         await M.locator('#modalClose').tap()
 
         allLogs = stA["logs"] + stB["logs"] + stM["logs"]

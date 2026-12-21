@@ -404,7 +404,7 @@ function hostApplyDamage(m, final, crit, byId, extra = {}) {
   else {
     m.hp -= final;
     if (extra.slow) m.slowUntil = Math.max(m.slowUntil || 0, time + extra.slow);
-    m.lastHitBy = byId; m.aggro = true;
+    m.lastHitBy = byId; m.lastHitAt = time; m.aggro = true;
     if (m.boss) m.boss.aggro = true;
   }
   if (byId === state.self.id) onMonsterHitVisual(m, final, crit, extra);
@@ -696,15 +696,27 @@ function simulateBoss(m, dt, players, now) {
   let target = null, bd = 1e9;
   for (const pl of players) { const d = dist2d(pl.x, pl.z, m.x, m.z); if (d < bd) { bd = d; target = pl; } }
   const targetInArena = target && dist2d(target.x, target.z, WORLD.bossPos.x, WORLD.bossPos.z) < 27;
+  const recentlyHit = m.lastHitAt && (now - m.lastHitAt < 4);
   if (!B.aggro) {
-    if (targetInArena || m.lastHitBy) {
+    if (targetInArena || recentlyHit) {
       B.aggro = true; m.aggro = true;
-      const n = Math.max(1, players.length);
-      if (n > 1) { m.maxHp = Math.round(def.hp * (1 + 0.55 * (n - 1))); m.hp = m.maxHp; }
+      const n = Math.max(1, players.length); B.playerCount = n;
+      m.maxHp = Math.round(def.hp * (1 + 0.55 * (n - 1))); m.hp = m.maxHp;
+      B.threshold = 0; B.enraged = false; B.patternIdx = 0;
       B.nextCast = now + 2.0;
       net.send({t: 'ba', text: '심연의 화염 군주 이그니스가 깨어났습니다!'});
       effects.sfx.roar();
-    } else { m.state = 'idle'; return; }
+    } else {
+      m.state = 'idle';
+      // fully resets while no one is fighting it
+      if (m.maxHp !== def.hp || m.hp !== def.hp) { m.maxHp = def.hp; m.hp = def.hp; B.threshold = 0; B.enraged = false; B.casting = null; }
+      return;
+    }
+  } else if (players.length > 0 && (B.playerCount || 1) !== players.length) {
+    const ratio = m.hp / Math.max(1, m.maxHp);
+    B.playerCount = players.length;
+    m.maxHp = Math.round(def.hp * (1 + 0.55 * (players.length - 1)));
+    m.hp = Math.max(1, Math.round(m.maxHp * ratio));
   }
   if (!target) { B.aggro = false; m.aggro = false; m.state = 'idle'; return; }
   m.stateT += dt;
