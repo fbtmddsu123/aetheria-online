@@ -301,7 +301,7 @@ function addMageStaff(armR, parts) {
   add(g, tube([[0.02, 0.82, 0], [0.27, 0.95, 0], [0.35, 1.2, 0], [0.22, 1.43, 0], [0.02, 1.52, 0]], 0.037, 20, 8), wood);
   const orbMat = emat(0x9be8ff, 1.9, {rough: 0.06, metal: 0.05});
   const orb = add(g, new THREE.IcosahedronGeometry(0.145, 2), orbMat, 0, 1.24, 0);
-  const halo = add(g, sph(0.26, 14, 10), new THREE.MeshBasicMaterial({color: 0x6fd4ff, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, map: T.fxGlow}), 0, 1.24, 0);
+  const halo = add(g, sph(0.24, 14, 10), new THREE.MeshBasicMaterial({color: 0x6fd4ff, transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, depthWrite: false, map: T.fxGlow}), 0, 1.24, 0);
   halo.castShadow = false;
   const ring = add(g, new THREE.TorusGeometry(0.25, 0.022, 8, 28), gold, 0, 1.24, 0, Math.PI / 2, 0, 0);
   const ring2 = add(g, new THREE.TorusGeometry(0.31, 0.016, 8, 28), emat(0xb992ff, 1.4, {metal: 0.5, rough: 0.2}), 0, 1.24, 0, 0.55, 0.4, 0);
@@ -1002,8 +1002,8 @@ export function animatePlayer(model, dt, time, state, action) {
       } else if (model.cls === 'mage') {
         if (armR) armR.rotation.x = -0.45 - sw * 1.3;
         if (armL) armL.rotation.x = -0.2 - sw * 1.0;
-        if (p.orbMat) p.orbMat.emissiveIntensity = 1.9 + sw * 1.8;
-        if (p.orbHalo) p.orbHalo.scale.setScalar(1 + sw * 0.6);
+        if (p.orbMat) p.orbMat.emissiveIntensity = 1.9 + sw * 1.1;
+        if (p.orbHalo) p.orbHalo.scale.setScalar(1 + sw * 0.35);
         trailOn = true; trailT = k;
       } else {
         if (armL) { armL.rotation.x = -1.4; armL.rotation.z = 0.22; }
@@ -1015,8 +1015,8 @@ export function animatePlayer(model, dt, time, state, action) {
       if (armR) armR.rotation.x = -0.3 - sw * 2.15;
       if (armL) armL.rotation.x = -0.2 - sw * 0.95;
       if (tilt) tilt.rotation.x = 0.12 * sw;
-      if (p.orbMat) p.orbMat.emissiveIntensity = 1.9 + sw * 2.0;
-      if (p.orbHalo) p.orbHalo.scale.setScalar(1 + sw * 1.0);
+      if (p.orbMat) p.orbMat.emissiveIntensity = 1.9 + sw * 1.3;
+      if (p.orbHalo) p.orbHalo.scale.setScalar(1 + sw * 0.5);
       trailOn = true; trailT = k;
     }
   }
